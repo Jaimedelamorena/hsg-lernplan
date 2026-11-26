@@ -92,6 +92,23 @@ export function newDayCheck(state: AppState, clock: Clock): ActionResult {
   return res;
 }
 
+/**
+ * Beim Start und beim Zurückkehren in die App: neuer Tag? Und steht nach einer Daten-Umstellung
+ * (z. B. entfernte Termine) noch eine Neuplanung aus?
+ */
+export function startupCheck(state: AppState, clock: Clock): ActionResult {
+  const pending = state.pendingReplan;
+  const base: AppState = pending ? { ...state, pendingReplan: undefined } : state;
+  const res = newDayCheck(base, clock);
+  if (!pending) return res;
+  if (!base.onboarded) return { state: res.state, notice: null };
+  if (res.notice) {
+    // Die Neuplanung des neuen Tages enthält die Umstellung schon.
+    return { state: res.state, notice: { title: res.notice.title, lines: [pending, ...res.notice.lines] } };
+  }
+  return withReplan(res.state, pending, tomorrowOrStart(res.state, clock), clock);
+}
+
 export interface RatingInput {
   ertrag: number;
   verstaendnis: number;

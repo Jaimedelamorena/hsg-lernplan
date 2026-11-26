@@ -359,14 +359,15 @@ function simulate(ctx: SimCtx, mult: Record<string, number>): SimResult {
       for (const iv of main) {
         const eligible = (relax: boolean) =>
           pool.filter((x) => {
-            if (reservedSet.has(x.id)) return false;
+            // Fächer mit Wiederholungsblock nur, wenn sonst niemand mehr passt (max. Fächer pro Tag).
+            if (reservedSet.has(x.id)) return relax;
             if (score[x.id] <= 0 && !priority.has(x.id)) return false;
             if (!relax) {
               if (closed.has(x.id)) return false;
               if ((blocksToday[x.id] ?? 0) >= s.maxBlocksPerSubject) return false;
             }
             if (mainSet.has(x.id)) return true;
-            return mainSet.size < maxMain && subjectsToday.size < s.maxSubjectsPerDay + (priority.has(x.id) ? 1 : 0);
+            return mainSet.size < maxMain && subjectsToday.size < s.maxSubjectsPerDay;
           });
         let cands = eligible(false);
         if (cands.length === 0) cands = eligible(true);
@@ -425,11 +426,13 @@ export function lastExamDate(state: AppState): DateStr {
   return state.exams.map((e) => e.date).sort().pop() ?? state.settings.planStart;
 }
 
-/** Paare (höher, niedriger priorisiert), bei denen das niedrigere Fach nicht mehr Zeit bekommen soll. */
+/**
+ * Paare (höher, niedriger priorisiert), für die die Prioritätsregel gilt: Ausnahmen sind eine deutlich
+ * frühere Prüfung des niedrigeren Fachs oder ein manueller „mehr“-Wunsch.
+ */
 export function prioPairs(
   subjects: Subject[],
   examOf: Record<string, Exam | undefined>,
-  startR: Record<string, number>,
   feedback: Feedback[],
 ): [string, string][] {
   const pairs: [string, string][] = [];
@@ -443,7 +446,6 @@ export function prioPairs(
       if (!eh || !el) continue;
       if (diffDays(el.date, eh.date) > 7) continue; // Prüfung des niedrigeren Fachs deutlich früher
       if (permanentFactor(feedback, lo.id) > permanentFactor(feedback, hi.id) + 0.01) continue; // manuell angefordert
-      if (1 - (startR[lo.id] ?? 0) > 1.25 * (1 - (startR[hi.id] ?? 0)) + 0.05) continue; // deutlich höherer Bedarf
       pairs.push([hi.id, lo.id]);
     }
   }
@@ -539,7 +541,7 @@ export function replan(state: AppState, opts: ReplanOptions): ReplanResult {
 
   const targets: Record<string, number> = {};
   subjects.forEach((x) => (targets[x.id] = targetFor(s, permanentFactor(state.feedback, x.id))));
-  const pairs = prioPairs(subjects, examOf, startR, state.feedback);
+  const pairs = prioPairs(subjects, examOf, state.feedback);
 
   // Kalibrierung: Fächer, die ihren Zielstand nicht erreichen, werden vorgezogen; ein niedriger
   // priorisiertes Fach, das bei ähnlichem Bedarf mehr Zeit bekäme als ein höheres, wird gebremst.
@@ -562,8 +564,12 @@ export function replan(state: AppState, opts: ReplanOptions): ReplanResult {
     subjects.forEach((x) => (mult[x.id] = boost[x.id] * guard[x.id]));
     const res = simulate(ctx, mult);
     const shortfall = subjects.reduce((a, x) => a + Math.max(0, targets[x.id] - res.rAtExam[x.id]), 0);
-    const violations = pairs.filter(([hi, lo]) => res.totals[lo] > res.totals[hi]);
-    const obj = shortfall * 100 + violations.reduce((a, [hi, lo]) => a + (res.totals[lo] - res.totals[hi]) / 60, 0);
+    // Prioritätsregel: Das niedriger priorisierte Fach darf höchstens so viel mehr Zeit bekommen,
+    // wie sein offener Bedarf größer ist (bei gleichem Stand also nicht mehr als das höhere).
+    const allowed = (hi: string, lo: string) =>
+      res.totals[hi] * Math.max(1, (1 - startR[lo]) / Math.max(0.05, 1 - startR[hi]));
+    const violations = pairs.filter(([hi, lo]) => res.totals[lo] > allowed(hi, lo));
+    const obj = shortfall * 100 + violations.reduce((a, [hi, lo]) => a + (res.totals[lo] - allowed(hi, lo)) / 60, 0);
     if (!best || obj < best.obj - 1e-9) best = { res, obj, boost: { ...boost }, guard: { ...guard } };
     let changed = false;
     for (const x of subjects) {

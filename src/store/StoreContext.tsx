@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { localDateStr, localMinutes, parseTime } from '../domain/dates';
 import type { AppState } from '../domain/types';
-import { type ActionResult, type Clock, newDayCheck } from './actions';
+import { type ActionResult, type Clock, startupCheck } from './actions';
 import { loadState, saveState, STORAGE_KEY, TEST_STORAGE_KEY } from './storage';
 
 // Testmodus: ?jetzt=2026-12-03T09:30 simuliert Datum/Uhrzeit und nutzt einen getrennten Speicher.
@@ -50,17 +50,21 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     if (res.notice) setNotice(res.notice);
   }, []);
 
-  const replace = useCallback((s: AppState, n?: Notice) => {
-    ref.current = s;
-    setState(s);
-    if (n) setNotice(n);
-  }, []);
+  const replace = useCallback(
+    (s: AppState, n?: Notice) => {
+      ref.current = s;
+      setState(s);
+      if (n) setNotice(n);
+      run(startupCheck); // z. B. importiertes Backup: neuer Tag / ausstehende Umstellung
+    },
+    [run],
+  );
 
   useEffect(() => saveState(KEY, state), [state]);
 
-  // Neuer Tag? Beim Start, beim Zurückkehren in die App und alle 5 Minuten prüfen.
+  // Neuer Tag oder ausstehende Neuplanung? Beim Start, beim Zurückkehren in die App und alle 5 Minuten prüfen.
   useEffect(() => {
-    const check = () => run(newDayCheck);
+    const check = () => run(startupCheck);
     check();
     const onVis = () => document.visibilityState === 'visible' && check();
     document.addEventListener('visibilitychange', onVis);

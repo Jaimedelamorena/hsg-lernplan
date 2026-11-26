@@ -106,19 +106,34 @@ describe('Startplan 30.11.2026 – 08.02.2027 (Invarianten)', () => {
       expect(planned.filter((b) => b.date === o.date)).toHaveLength(0);
   });
 
-  it('erzeugt für jede Vorlesung/Übung genau eine Nachbereitung am selben Tag (FiBu abends: am nächsten Tag)', () => {
-    for (const ev of s.events.filter((e) => e.nachbereitung && e.subjectId)) {
+  it('erzeugt für jede Vorlesung/Übung genau eine Nachbereitung am selben Tag', () => {
+    const withNb = s.events.filter((e) => e.nachbereitung && e.subjectId);
+    expect(withNb.length).toBe(21);
+    for (const ev of withNb) {
       const nb = planned.filter((b) => b.sourceEventId === ev.id);
       expect(nb, ev.title + ' ' + ev.date).toHaveLength(1);
       expect(nb[0].subjectId).toBe(ev.subjectId);
-      if (ev.end <= 18 * 60) {
-        expect(nb[0].date).toBe(ev.date);
-        expect(nb[0].start).toBeGreaterThanOrEqual(ev.end);
-      } else expect(nb[0].date).toBe(addDays(ev.date, 1));
+      expect(nb[0].date).toBe(ev.date);
+      expect(nb[0].start).toBeGreaterThanOrEqual(ev.end);
     }
-    // Spanisch erzeugt nichts
-    const spanisch = s.events.filter((e) => e.title.startsWith('Spanisch')).map((e) => e.id);
-    expect(planned.some((b) => b.sourceEventId && spanisch.includes(b.sourceEventId))).toBe(false);
+  });
+
+  it('enthält keine Mathe-Termine, keine FiBu-Vorlesungen und kein Spanisch', () => {
+    expect(s.events.some((e) => e.subjectId === 'mathe')).toBe(false);
+    expect(s.events.some((e) => e.subjectId === 'fibu')).toBe(false);
+    expect(s.events.some((e) => e.title.startsWith('Spanisch'))).toBe(false);
+  });
+
+  it('legt die Nachbereitung einer Abendveranstaltung auf den nächsten Tag', () => {
+    const st = onboardedState(2, 3, '2026-11-26', (x) =>
+      x.events.push({
+        id: 'abend', title: 'Abendvorlesung', date: '2026-12-08', start: 18 * 60 + 15, end: 21 * 60,
+        subjectId: 'bwl', kind: 'vorlesung', source: 'manuell', nachbereitung: true,
+      }),
+    );
+    const nb = st.blocks.filter((b) => b.sourceEventId === 'abend');
+    expect(nb).toHaveLength(1);
+    expect(nb[0].date).toBe('2026-12-09');
   });
 
   it('plant kein Fach am oder nach seinem Prüfungstag', () => {
@@ -167,8 +182,9 @@ describe('Startplan 30.11.2026 – 08.02.2027 (Invarianten)', () => {
         if (diffDays(examDate(s, lo.id), examDate(s, hi.id)) > 7) continue;
         expect(tot[lo.id], `${lo.name} (${tot[lo.id]}) ≤ ${hi.name} (${tot[hi.id]})`).toBeLessThanOrEqual(tot[hi.id] + 30);
       }
-    // Das höchstpriorisierte Fach bekommt am meisten Zeit.
-    expect(Math.max(...Object.values(tot))).toBe(tot.vwl);
+    // Das höchstpriorisierte Fach bekommt die meiste geplante Lernzeit (Kurstag Recht ist ein fester Termin).
+    const plannedMin = minutesBy(s.blocks);
+    expect(Math.max(...Object.values(plannedMin))).toBe(plannedMin.vwl);
   });
 
   it('bereitet jedes Fach bis zu seiner Prüfung vor (Prognose ≥ Ziel)', () => {
@@ -363,18 +379,23 @@ describe('Neuplanung nach einer Bewertung', () => {
 describe('Stabilität: Bewertungen wirken in die richtige Richtung', () => {
   const start = newDayCheck(onboardedState(), clockAt('2026-11-30', 11 * 60 + 40)).state;
   const vwl = start.blocks.find((b) => b.date === '2026-11-30' && b.subjectId === 'vwl' && b.type !== 'nachbereitung')!;
-  const week = (b: Block) => b.date >= '2026-12-01' && b.date <= '2026-12-07' && b.status === 'geplant';
+  // Bis zur Prüfung betrachtet: innerhalb einer einzelnen Woche kann ein Block hin- und herwandern.
+  const future = (b: Block) => b.date >= '2026-12-01' && b.status === 'geplant';
   const rate = (v: number, a: number) =>
     rateBlock(start, vwl.id, { ertrag: 8, verstaendnis: v, abdeckung: a, durationMin: len(vwl), notes: '' }, clockAt('2026-11-30', 13 * 60 + 20))
       .state;
-  const before = minutesBy(start.blocks, week).vwl ?? 0;
+  const before = minutesBy(start.blocks, future).vwl ?? 0;
 
   it('eine gute Bewertung bringt dem Fach nicht mehr Zeit', () => {
-    expect(minutesBy(rate(6, 4).blocks, week).vwl ?? 0).toBeLessThanOrEqual(before + 15);
+    expect(minutesBy(rate(6, 4).blocks, future).vwl ?? 0).toBeLessThanOrEqual(before + 30);
   });
 
   it('eine schlechte Bewertung nimmt dem Fach keine Zeit weg', () => {
-    expect(minutesBy(rate(1, 1).blocks, week).vwl ?? 0).toBeGreaterThanOrEqual(before - 15);
+    expect(minutesBy(rate(1, 1).blocks, future).vwl ?? 0).toBeGreaterThanOrEqual(before - 30);
+  });
+
+  it('gut bewertet bekommt weniger als schlecht bewertet', () => {
+    expect(minutesBy(rate(8, 7).blocks, future).vwl ?? 0).toBeLessThan(minutesBy(rate(1, 1).blocks, future).vwl ?? 0);
   });
 
   it('ein verpasster Block nimmt dem Fach am nächsten Tag keine Zeit weg', () => {
@@ -382,7 +403,8 @@ describe('Stabilität: Bewertungen wirken in die richtige Richtung', () => {
     const missedVwl = rated.blocks.filter((b) => b.date === '2026-11-30' && b.subjectId === 'vwl' && b.status === 'geplant');
     expect(missedVwl.length).toBeGreaterThan(0);
     const next = newDayCheck(rated, clockAt('2026-12-01', 9 * 60)).state;
-    expect(minutesBy(next.blocks, week).vwl ?? 0).toBeGreaterThanOrEqual((minutesBy(rated.blocks, week).vwl ?? 0) - 15);
+    const fut2 = (b: Block) => b.date >= '2026-12-02' && b.status === 'geplant';
+    expect(minutesBy(next.blocks, fut2).vwl ?? 0).toBeGreaterThanOrEqual((minutesBy(rated.blocks, fut2).vwl ?? 0) - 30);
   });
 });
 

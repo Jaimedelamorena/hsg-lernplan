@@ -167,6 +167,10 @@ export interface AppState {
   lastOpenDate: DateStr | null;
   changeLog: ChangeEntry[];
   planMeta: PlanMeta | null;
+  /** bereits angewendete Daten-Umstellungen (siehe store/storage.ts) */
+  appliedMigrations?: string[];
+  /** nach einer Umstellung beim nächsten Start neu planen; Text = Anlass */
+  pendingReplan?: string;
 }
 
 export const BLOCK_TYPE_LABEL: Record<BlockType, string> = {

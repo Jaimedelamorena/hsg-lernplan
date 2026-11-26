@@ -26,43 +26,35 @@ export const SEED_EXAMS: Exam[] = [
 
 type Row = [date: string, start: number, end: number, subjectId: string | null, kind: 'vorlesung' | 'uebung', title: string];
 
-const LECTURES: Row[] = [
-  ['2026-11-30', t(16, 15), t(18), 'politik', 'vorlesung', 'Politikwissenschaft A'],
-  ['2026-12-01', t(8, 15), t(10), 'recht', 'vorlesung', 'Einführung ins Privatrecht'],
-  ['2026-12-01', t(10, 15), t(12), 'mathe', 'vorlesung', 'Mathematik mit Statistik A'],
-  ['2026-12-01', t(18, 15), t(21), 'fibu', 'vorlesung', 'Grundlagen der Finanzbuchhaltung'],
-  ['2026-12-02', t(10, 15), t(12), 'soziologie', 'vorlesung', 'Technologie, Wissen und Gesellschaft'],
-  ['2026-12-02', t(12, 15), t(14), 'bwl', 'vorlesung', 'Einführung in die Managementlehre'],
-  ['2026-12-03', t(8, 15), t(12), null, 'vorlesung', 'Spanisch B1'],
-  ['2026-12-03', t(12, 15), t(14), 'mathe', 'uebung', 'Mathe-Übung'],
-  ['2026-12-03', t(16, 15), t(18), 'vwl', 'vorlesung', 'VWL A: Mikroökonomik I'],
-  ['2026-12-04', t(8, 15), t(10), 'bwl', 'uebung', 'BWL-Übung'],
-  ['2026-12-04', t(10, 15), t(12), 'vwl', 'uebung', 'VWL-Übung'],
-  ['2026-12-04', t(14, 15), t(16), 'vwl', 'uebung', 'VWL-Übung'],
-  ['2026-12-07', t(16, 15), t(18), 'politik', 'vorlesung', 'Politikwissenschaft A'],
-  ['2026-12-08', t(10, 15), t(12), 'mathe', 'vorlesung', 'Mathematik mit Statistik A'],
-  ['2026-12-08', t(18, 15), t(21), 'fibu', 'vorlesung', 'Grundlagen der Finanzbuchhaltung'],
-  ['2026-12-09', t(10, 15), t(12), 'soziologie', 'vorlesung', 'Technologie, Wissen und Gesellschaft'],
-  ['2026-12-09', t(12, 15), t(14), 'bwl', 'uebung', 'BWL-Übung'],
-  ['2026-12-10', t(8, 15), t(12), null, 'vorlesung', 'Spanisch B1'],
-  ['2026-12-10', t(16, 15), t(18), 'vwl', 'vorlesung', 'VWL A: Mikroökonomik I'],
-  ['2026-12-11', t(10, 15), t(12), 'recht', 'uebung', 'Recht-Übung'],
-  ['2026-12-14', t(10, 15), t(12), 'recht', 'uebung', 'Recht-Übung'],
-  ['2026-12-14', t(16, 15), t(18), 'politik', 'vorlesung', 'Politikwissenschaft A'],
-  ['2026-12-15', t(8, 15), t(10), 'recht', 'vorlesung', 'Einführung ins Privatrecht'],
-  ['2026-12-15', t(10, 15), t(12), 'mathe', 'vorlesung', 'Mathematik mit Statistik A'],
-  ['2026-12-16', t(10, 15), t(12), 'soziologie', 'vorlesung', 'Technologie, Wissen und Gesellschaft'],
-  ['2026-12-16', t(12, 15), t(14), 'bwl', 'vorlesung', 'Einführung in die Managementlehre'],
-  ['2026-12-17', t(8, 15), t(12), null, 'vorlesung', 'Spanisch B1'],
-  ['2026-12-17', t(12, 15), t(14), 'mathe', 'uebung', 'Mathe-Übung'],
-  ['2026-12-17', t(16, 15), t(18), 'vwl', 'vorlesung', 'VWL A: Mikroökonomik I'],
-  ['2026-12-18', t(8, 15), t(10), 'bwl', 'uebung', 'BWL-Übung'],
-  ['2026-12-18', t(10, 15), t(12), 'vwl', 'uebung', 'VWL-Übung'],
+// Nicht im Kalender (26.11.2026 auf Wunsch entfernt, da nicht besucht): alle Mathe-Vorlesungen und
+// -Übungen, die FiBu-Vorlesungen und Spanisch B1. Die IDs der übrigen Termine bleiben unverändert.
+const LECTURES: [id: number, ...row: Row][] = [
+  [1, '2026-11-30', t(16, 15), t(18), 'politik', 'vorlesung', 'Politikwissenschaft A'],
+  [2, '2026-12-01', t(8, 15), t(10), 'recht', 'vorlesung', 'Einführung ins Privatrecht'],
+  [5, '2026-12-02', t(10, 15), t(12), 'soziologie', 'vorlesung', 'Technologie, Wissen und Gesellschaft'],
+  [6, '2026-12-02', t(12, 15), t(14), 'bwl', 'vorlesung', 'Einführung in die Managementlehre'],
+  [9, '2026-12-03', t(16, 15), t(18), 'vwl', 'vorlesung', 'VWL A: Mikroökonomik I'],
+  [10, '2026-12-04', t(8, 15), t(10), 'bwl', 'uebung', 'BWL-Übung'],
+  [11, '2026-12-04', t(10, 15), t(12), 'vwl', 'uebung', 'VWL-Übung'],
+  [12, '2026-12-04', t(14, 15), t(16), 'vwl', 'uebung', 'VWL-Übung'],
+  [13, '2026-12-07', t(16, 15), t(18), 'politik', 'vorlesung', 'Politikwissenschaft A'],
+  [16, '2026-12-09', t(10, 15), t(12), 'soziologie', 'vorlesung', 'Technologie, Wissen und Gesellschaft'],
+  [17, '2026-12-09', t(12, 15), t(14), 'bwl', 'uebung', 'BWL-Übung'],
+  [19, '2026-12-10', t(16, 15), t(18), 'vwl', 'vorlesung', 'VWL A: Mikroökonomik I'],
+  [20, '2026-12-11', t(10, 15), t(12), 'recht', 'uebung', 'Recht-Übung'],
+  [21, '2026-12-14', t(10, 15), t(12), 'recht', 'uebung', 'Recht-Übung'],
+  [22, '2026-12-14', t(16, 15), t(18), 'politik', 'vorlesung', 'Politikwissenschaft A'],
+  [23, '2026-12-15', t(8, 15), t(10), 'recht', 'vorlesung', 'Einführung ins Privatrecht'],
+  [25, '2026-12-16', t(10, 15), t(12), 'soziologie', 'vorlesung', 'Technologie, Wissen und Gesellschaft'],
+  [26, '2026-12-16', t(12, 15), t(14), 'bwl', 'vorlesung', 'Einführung in die Managementlehre'],
+  [29, '2026-12-17', t(16, 15), t(18), 'vwl', 'vorlesung', 'VWL A: Mikroökonomik I'],
+  [30, '2026-12-18', t(8, 15), t(10), 'bwl', 'uebung', 'BWL-Übung'],
+  [31, '2026-12-18', t(10, 15), t(12), 'vwl', 'uebung', 'VWL-Übung'],
 ];
 
 export function seedEvents(): CalEvent[] {
-  const events: CalEvent[] = LECTURES.map(([date, start, end, subjectId, kind, title], i) => ({
-    id: `seed-${i + 1}`,
+  const events: CalEvent[] = LECTURES.map(([n, date, start, end, subjectId, kind, title]) => ({
+    id: `seed-${n}`,
     title,
     date,
     start,
@@ -157,5 +149,9 @@ export function createSeedState(): AppState {
     lastOpenDate: null,
     changeLog: [],
     planMeta: null,
+    appliedMigrations: [...SEED_MIGRATIONS],
   };
 }
+
+/** Umstellungen, die in den aktuellen Startdaten schon enthalten sind */
+export const SEED_MIGRATIONS = ['2026-11-26-ohne-mathe-fibu-spanisch'] as const;
